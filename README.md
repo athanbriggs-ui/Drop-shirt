@@ -69,7 +69,7 @@ A browser cannot see other apps, the screen turning on, or movement once the pag
 
 **Install:** on the phone, open the Nudges tab and tap **Download the Android app** (or get `stance-and-motion.apk` from the repository's Releases page). Android will ask you to allow installing from your browser. Then open the app, go to Nudges, turn on **Nudge me**, allow notifications, and allow **App usage access** when asked.
 
-**How it is built:** the "Android app" GitHub Actions workflow builds the APK and publishes it to the `apk-latest` release whenever `android/` changes. Each build is signed with a fresh debug key, so to install a newer APK you must uninstall the old one first. Changes to the web files reach the Android app without a new APK.
+**How it is built:** the "Android app" GitHub Actions workflow builds the APK and publishes it to the `apk-latest` release whenever `android/` or the web files change. Each build is signed with a fresh debug key, so to install a newer APK you must uninstall the old one first. The web files ship inside the APK, so it opens without internet, and web changes need a new APK too. Before publishing, `android/smoke.sh` opens the app on Android 14 and 16 emulators, including with a stalled connection.
 
 **iPhone:** there is no iPhone app. Open the site in Safari and use Share → Add to Home Screen; everything works, but nudges only fire while the app is open. A real iPhone app would need a Mac and a paid Apple Developer account, and Apple would still not allow unlock or sitting-still detection.
 
