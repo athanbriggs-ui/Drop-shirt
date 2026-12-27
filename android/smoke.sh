@@ -25,7 +25,14 @@ adb shell am start -W -n $PKG/.MainActivity; check after-kill
 # A connection that hangs: every web request is silently dropped, on a fresh install.
 adb root; sleep 3; adb wait-for-device
 adb shell pm clear $PKG; sleep 5 # clearing also closes the app's old windows, a moment later
-for t in iptables ip6tables; do for p in tcp udp; do adb shell $t -I OUTPUT -p $p --dport 443 -j DROP; done; done
+# Only this app is cut off: blocking the whole phone crashes Google Play services, and Android then
+# closes every app that was using them.
+uid=$(adb shell pm list packages -U $PKG | grep -oE 'uid:[0-9]+' | head -1 | cut -d: -f2)
+for t in iptables ip6tables; do
+  for p in tcp udp; do adb shell $t -I OUTPUT -m owner --uid-owner "$uid" -p $p --dport 443 -j DROP; done
+  n=$(adb shell $t -S OUTPUT | grep -c -- "--uid-owner $uid .*--dport 443 -j DROP")
+  if [ "$n" = 2 ]; then echo "SMOKE $t: connection cut for uid $uid"; else echo "SMOKE $t: NOT cut"; fail=1; fi
+done
 adb shell am start -W -n $PKG/.MainActivity; check stalled
 adb logcat -d > "$OUT/logcat.txt"
 echo "--- app and page log"
