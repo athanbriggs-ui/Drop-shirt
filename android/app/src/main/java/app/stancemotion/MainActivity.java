@@ -3,6 +3,7 @@ package app.stancemotion;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -10,6 +11,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -20,6 +24,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
 
 import java.io.IOException;
@@ -36,6 +41,8 @@ public class MainActivity extends Activity {
     static volatile boolean visible = false;
 
     private WebView web;
+    private Button help;
+    private final Runnable showHelp = this::showHelp;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -69,7 +76,11 @@ public class MainActivity extends Activity {
             public void onPageStarted(WebView view, String url, Bitmap icon) { Log.i(TAG, "page started " + url); }
 
             @Override
-            public void onPageCommitVisible(WebView view, String url) { Log.i(TAG, "page visible " + url); }
+            public void onPageCommitVisible(WebView view, String url) {
+                Log.i(TAG, "page visible " + url);
+                web.removeCallbacks(showHelp);
+                help.setVisibility(View.GONE);
+            }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
@@ -88,6 +99,12 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xff101216);
         root.addView(web);
+        help = new Button(this);
+        help.setAllCaps(false);
+        help.setVisibility(View.GONE);
+        help.setOnClickListener(v -> { help.setVisibility(View.GONE); load(); });
+        root.addView(help, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         if (Build.VERSION.SDK_INT >= 35) {
             root.setOnApplyWindowInsetsListener((v, insets) -> {
                 Insets in = insets.getInsets(WindowInsets.Type.systemBars()
@@ -99,9 +116,23 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         // A saved state can be empty, which would leave a blank screen, so fall back to a normal load.
-        if (state == null || web.restoreState(state) == null) web.loadUrl(startUrl(getIntent()));
+        if (state == null || web.restoreState(state) == null) load();
 
         NudgeService.sync(this);
+    }
+
+    private void load() {
+        web.loadUrl(startUrl(getIntent()));
+        web.removeCallbacks(showHelp);
+        web.postDelayed(showHelp, 8000);
+    }
+
+    /** If the page never appears, say so and offer a retry instead of leaving a blank screen. */
+    private void showHelp() {
+        PackageInfo view = WebView.getCurrentWebViewPackage();
+        help.setText("The app didn't load. Tap to try again.\n\nAndroid " + Build.VERSION.RELEASE + ", "
+                + (view == null ? "no WebView found" : view.packageName + " " + view.versionName));
+        help.setVisibility(View.VISIBLE);
     }
 
     /** The copy of a web app file shipped inside the APK, or null to fetch it from the internet. */
