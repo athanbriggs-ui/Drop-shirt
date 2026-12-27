@@ -23,5 +23,10 @@ adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am kill $PKG; sleep 1
 adb shell am start -W -n $PKG/.MainActivity; check after-kill
 adb logcat -d > "$OUT/logcat.txt"
 echo "--- app and page log"
-grep -iE "chromium|AndroidRuntime|cr_|stancemotion" "$OUT/logcat.txt" | grep -v "avc:" | tail -60
+grep -E "StanceMotion|CONSOLE|net_error|FATAL EXCEPTION|ANR in|Displayed app.stance" "$OUT/logcat.txt" | tail -60
+grep -A15 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -40
+for x in first-open reopen after-kill; do
+  echo "TEXT $x: $(grep -oE '(text|package)="[^"]{3,40}"' "$OUT/$x.xml" | sort -u | head -12 | tr '\n' ' ')"
+  convert "$OUT/$x.png" -resize 240x -quality 45 "$OUT/$x.jpg" && echo "IMG $x $(base64 -w0 "$OUT/$x.jpg")"
+done
 exit $fail

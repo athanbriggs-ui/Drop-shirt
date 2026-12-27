@@ -3,19 +3,26 @@ package app.stancemotion;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+
+import java.io.IOException;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -23,6 +30,7 @@ import org.json.JSONObject;
 /** Shows the web app full screen and gives it a bridge ("Native") to the background watcher. */
 public class MainActivity extends Activity {
     static final String URL = "https://athanbriggs-ui.github.io/Drop-shirt/";
+    private static final String TAG = "StanceMotion";
     static final String EXTRA_NUDGE = "nudge";
     /** True while the app is on screen, so the watcher never nudges someone who is training. */
     static volatile boolean visible = false;
@@ -51,6 +59,29 @@ public class MainActivity extends Activity {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) { }
                 return true; // outside links (sources, downloads) open in the browser
             }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return bundled(request.getUrl().toString());
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap icon) { Log.i(TAG, "page started " + url); }
+
+            @Override
+            public void onPageCommitVisible(WebView view, String url) { Log.i(TAG, "page visible " + url); }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                Log.w(TAG, "load failed " + request.getUrl() + " " + error.getDescription());
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                Log.w(TAG, "page process gone, reopening");
+                recreate();
+                return true;
+            }
         });
         web.addJavascriptInterface(new Bridge(), "Native");
         // Newer Android draws apps under the status and navigation bars, so pad the page clear of them.
@@ -67,10 +98,26 @@ public class MainActivity extends Activity {
         }
         setContentView(root);
 
-        if (state != null) web.restoreState(state);
-        else web.loadUrl(startUrl(getIntent()));
+        // A saved state can be empty, which would leave a blank screen, so fall back to a normal load.
+        if (state == null || web.restoreState(state) == null) web.loadUrl(startUrl(getIntent()));
 
         NudgeService.sync(this);
+    }
+
+    /** The copy of a web app file shipped inside the APK, or null to fetch it from the internet. */
+    private WebResourceResponse bundled(String url) {
+        if (!url.startsWith(URL)) return null;
+        String path = url.substring(URL.length()).split("[?#]", 2)[0];
+        if (path.isEmpty()) path = "index.html";
+        String type = path.endsWith(".html") ? "text/html" : path.endsWith(".css") ? "text/css"
+                : path.endsWith(".js") ? "text/javascript" : path.endsWith(".mp3") ? "audio/mpeg"
+                : path.endsWith(".png") ? "image/png" : "application/json";
+        try {
+            return new WebResourceResponse(type, type.startsWith("text/") ? "utf-8" : null,
+                    getAssets().open("www/" + path));
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private static String startUrl(Intent intent) {

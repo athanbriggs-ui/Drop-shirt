@@ -574,7 +574,7 @@ $('.tabs').addEventListener('click', (e) => {
 const Native = window.Native ?? null;
 const N = Object.assign({ on: false, from: 15, to: 21, every: 60, open: true, still: true, bg: true, last: 0 }, store.get('nudge', {}));
 const STILL_MIN = 20;
-const hasSW = 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost');
+const hasSW = !Native && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost');
 const sameDay = (ts) => ts && new Date(ts).toDateString() === new Date().toDateString();
 const trainedToday = () => log.some((e) => sameDay(e.ts));
 const inHours = () => {

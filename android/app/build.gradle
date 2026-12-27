@@ -18,8 +18,19 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/web')
     lint {
         abortOnError false
         checkReleaseBuilds false
     }
 }
+
+// Ship the web app inside the APK so it opens instantly, with or without internet.
+def bundleWeb = tasks.register('bundleWeb', Sync) {
+    from(rootProject.file('..')) {
+        include 'index.html', 'manifest.webmanifest', 'css/**', 'js/**', 'audio/**', 'icons/**'
+    }
+    into layout.buildDirectory.dir('generated/web/www')
+    enabled = !project.hasProperty('noBundle') // test switch: load from the website instead
+}
+tasks.named('preBuild') { dependsOn bundleWeb }
