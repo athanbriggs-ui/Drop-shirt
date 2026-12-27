@@ -2,12 +2,13 @@ name: Android app
 
 on:
   push:
-    branches: [main]
-    paths: ['android/**', '.github/workflows/android.yml']
+    branches: [main, ccr-0c95bc90-nearc2]
+    # The web app ships inside the APK, so its files count too.
+    paths: ['android/**', '.github/workflows/android.yml', 'index.html', 'css/**', 'js/**', 'audio/**', 'icons/**']
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -29,6 +30,43 @@ jobs:
         with:
           name: stance-and-motion-apk
           path: stance-and-motion.apk
+
+  # Open the app on emulators, with and without a working connection, before anyone can download it.
+  opens:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: stance-and-motion-apk
+      - run: sudo apt-get install -y -q imagemagick >/dev/null 2>&1 || true
+      - name: Turn on emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: bash android/smoke.sh stance-and-motion.apk
+
+  publish:
+    needs: opens
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: stance-and-motion-apk
       - name: Publish the download
         uses: softprops/action-gh-release@v2
         with:
